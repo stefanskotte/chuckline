@@ -21,8 +21,9 @@ const RELEASE_PUBKEY: &str = include_str!("../keys/release.pub");
 
 fn release_key() -> Result<minisign_verify::PublicKey, String> {
     minisign_verify::PublicKey::decode(RELEASE_PUBKEY.trim()).map_err(|_| {
-        "this build has no release signing key, so it can't verify release downloads. \
-         Use `chuckline update --from-source` instead."
+        "this is a local development build without the release signing key, so it can't \
+         verify release downloads (and won't install unverified ones). Switch to the signed \
+         release once with: curl -fsSL https://raw.githubusercontent.com/stefanskotte/chuckline/main/install.sh | bash"
             .to_string()
     })
 }
