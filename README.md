@@ -14,6 +14,25 @@ curl -fsSL https://raw.githubusercontent.com/stefanskotte/chuckline/main/install
 
 Then open a new terminal tab. That's it.
 
+<details>
+<summary>Manual install from a release .tar.gz</summary>
+
+Download the file for your machine from [Releases](https://github.com/stefanskotte/chuckline/releases)
+(`aarch64-apple-darwin` = Apple Silicon, `x86_64-apple-darwin` = Intel Mac, `*-linux-musl` = any Linux), then:
+
+```sh
+mkdir -p ~/.local/bin
+tar -xzf chuckline-*.tar.gz -C ~/.local/bin
+~/.local/bin/chuckline install
+```
+
+macOS binaries are signed with Developer ID and notarized by Apple, so they run after a browser
+download without extra steps. To verify a download yourself:
+`minisign -Vm SHA256SUMS -P RWTjQoF5UavfKtiewDig+zb3wRD0nBwF7MjVl+T1TxwrwEC8jT3D7JL1`, then
+`shasum -a 256 -c SHA256SUMS --ignore-missing`.
+
+</details>
+
 **Updating:** `chuckline update`. chuckline checks for new versions once a day in the
 background and shows a small notice in the prompt when one is available. Set
 `chuckline config set update.auto_install true` to update automatically.

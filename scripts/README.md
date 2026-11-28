@@ -44,3 +44,12 @@ system without Rust. Run the Debian script first.
 does the rest. The signing key's backup lives at `~/.minisign/chuckline.key` on the maintainer's
 machine. If it's lost, existing installs can't verify new releases; they would need a manual
 reinstall with a new `keys/release.pub`.
+
+## macOS signing and notarization
+
+`ci-macos-sign.sh` runs in the release workflow on both macOS build jobs. It signs with
+Developer ID and hardened runtime in a temporary keychain, then notarizes with an App Store
+Connect Team API key and requires the JSON status `Accepted`. The five secrets are set once
+with `setup-notarization.sh <DeveloperIDApplication.p12> <AuthKey_XXXX.p8>`. With no secrets set,
+the release still ships, the macOS binaries are unsigned, and both the build log and the release
+notes say so. With only some secrets set, the build fails.

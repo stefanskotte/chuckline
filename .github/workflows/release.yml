@@ -62,6 +62,15 @@ jobs:
       - if: matrix.test
         run: cargo test --release --locked
       - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Codesign + notarize (macOS)
+        if: runner.os == 'macOS'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: scripts/ci-macos-sign.sh target/${{ matrix.target }}/release/chuckline
       - name: Binary must report the release version
         if: matrix.target != 'x86_64-apple-darwin'
         run: test "$(target/${{ matrix.target }}/release/chuckline version)" = "chuckline ${{ needs.plan.outputs.version }}"
@@ -103,6 +112,14 @@ jobs:
           # The signature must verify against the key users' binaries trust.
           minisign -V -p ../keys/release.pub -m SHA256SUMS
       - name: Publish release
+        env:
+          MAC_SIGNED: ${{ secrets.ASC_KEY_ID != '' }}
         run: |
+          notes="Install: \`curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh | bash\` · update: \`chuckline update\`"
+          if [ "$MAC_SIGNED" = true ]; then
+            notes="$notes"$'\n\n'"macOS binaries are signed with Developer ID and notarized by Apple."
+          else
+            notes="$notes"$'\n\n'"⚠️ macOS binaries in this release are **not notarized**. After a browser download run \`xattr -d com.apple.quarantine chuckline\`."
+          fi
           gh release create "$TAG" dist/chuckline-*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.minisig \
-            --target "$GITHUB_SHA" --title "chuckline $TAG" --generate-notes --latest
+            --target "$GITHUB_SHA" --title "chuckline $TAG" --notes "$notes" --generate-notes --latest
