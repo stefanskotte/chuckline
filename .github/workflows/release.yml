@@ -1,48 +1,108 @@
 name: release
-# Builds release binaries into a DRAFT release. Drafts are invisible to
-# `chuckline update`; the maintainer signs and publishes them offline with
-# scripts/sign-release.sh, so a compromised CI run can never ship an update.
+# Fully automatic: bump `version` in Cargo.toml on main and this workflow tests,
+# builds, signs and publishes vX.Y.Z. It never re-releases an existing tag.
+#
+# Signing: SHA256SUMS is signed with the minisign key in the MINISIGN_SECRET_KEY
+# secret. `chuckline update` only installs downloads whose checksum appears in a
+# list signed by the public key compiled into it (keys/release.pub).
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [Cargo.toml]
+  workflow_dispatch:
+concurrency:
+  group: release
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          v=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+            echo "v$v already released; nothing to do"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Refuse to release without a real signing key
+        run: |
+          if grep -q 'NO RELEASE KEY' keys/release.pub; then
+            echo "::error::keys/release.pub is a placeholder"; exit 1
+          fi
+
   build:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     strategy:
+      fail-fast: true
       matrix:
         include:
-          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: aarch64-apple-darwin, test: true }
           - { os: macos-latest, target: x86_64-apple-darwin }
-          # static musl builds run on any Linux distro, old glibc or not
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          # static musl builds run on any Linux distro
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, test: true }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Tag must match Cargo.toml version
-        run: test "v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" = "${GITHUB_REF_NAME}"
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
       - run: rustup target add ${{ matrix.target }}
-      - run: cargo test --release
-        if: matrix.target == 'aarch64-apple-darwin'
+      - if: matrix.test
+        run: cargo test --release --locked
       - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Binary must report the release version
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: test "$(target/${{ matrix.target }}/release/chuckline version)" = "chuckline ${{ needs.plan.outputs.version }}"
       - run: tar -czf chuckline-${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release chuckline
       - uses: actions/upload-artifact@v4
         with:
           name: chuckline-${{ matrix.target }}
           path: chuckline-${{ matrix.target }}.tar.gz
-  draft:
-    needs: build
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      TAG: v${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          path: dist
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: chuckline-*.tar.gz
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+      - name: Sign checksums
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          cd dist
+          test "$(ls chuckline-*.tar.gz | wc -l)" -eq 4
+          sha256sum chuckline-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+          key="$RUNNER_TEMP/release.key"
+          umask 077
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
+          minisign -S -s "$key" -m SHA256SUMS -t "chuckline $TAG" < /dev/null
+          rm -f "$key"
+          # The signature must verify against the key users' binaries trust.
+          minisign -V -p ../keys/release.pub -m SHA256SUMS
+      - name: Publish release
+        run: |
+          gh release create "$TAG" dist/chuckline-*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.minisig \
+            --target "$GITHUB_SHA" --title "chuckline $TAG" --generate-notes --latest

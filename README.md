@@ -159,15 +159,24 @@ curl -fsSL https://raw.githubusercontent.com/stefanskotte/chuckline/main/install
 
 `chuckline update` and the automatic updater only install a release that passes every check:
 
-1. The list of checksums is **signed with the maintainer's offline key**. The public key is
-   built into chuckline, and the private key never touches GitHub or CI.
+1. The checksum list is **signed** (minisign / Ed25519), and the public key is built into
+   chuckline. Without the private key, nobody can make a release that chuckline will accept.
 2. The signature names the exact version, so an old release can't be passed off as a new one.
 3. The download must match its signed SHA-256 **before** it is unpacked.
 4. The new binary must run, report the expected version, and be newer (no downgrades).
 
 If any check fails, nothing is installed and your current version keeps working.
-CI only creates *draft* releases, which updaters can't see. A release goes live only after it
-has been signed by hand (`scripts/sign-release.sh`).
+
+## Releasing (maintainers)
+
+```sh
+scripts/release.sh 0.2.0
+```
+
+That bumps the version, runs the tests and pushes. The `release` workflow then builds macOS
+(arm64, x86_64) and static Linux (x86_64, arm64) binaries, signs `SHA256SUMS` with the key in
+the `MINISIGN_SECRET_KEY` secret, checks the signature against `keys/release.pub`, and publishes
+the release. Existing installs pick it up within a day.
 
 ## How it stays fast
 

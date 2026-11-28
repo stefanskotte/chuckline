@@ -37,3 +37,10 @@ docker run --rm -v "$PWD/scripts":/t ubuntu:24.04 bash /t/linux-test-ubuntu.sh
 The Debian script installs from source as a normal user, runs the bash test, and builds a
 static musl binary to `/t/chuckline-musl`. The Ubuntu script installs that binary on a stock
 system without Rust. Run the Debian script first.
+
+## Releases
+
+`release.sh X.Y.Z` bumps `Cargo.toml`, tests, commits and pushes. `.github/workflows/release.yml`
+does the rest. The signing key's backup lives at `~/.minisign/chuckline.key` on the maintainer's
+machine. If it's lost, existing installs can't verify new releases; they would need a manual
+reinstall with a new `keys/release.pub`.
