@@ -14,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --release --locked
+      - run: cargo build --release --locked
       - name: generated init script is valid bash
         run: target/release/chuckline init > "$RUNNER_TEMP/init.bash" && bash -n "$RUNNER_TEMP/init.bash"
       - run: sh -n install.sh
