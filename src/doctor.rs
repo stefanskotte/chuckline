@@ -162,9 +162,14 @@ pub fn uninstall() -> i32 {
 }
 
 fn login_shell() -> Option<String> {
-    let user = util::username();
-    let out = std::process::Command::new("dscl").args([".", "-read", &format!("/Users/{user}"), "UserShell"]).output().ok()?;
-    String::from_utf8_lossy(&out.stdout).split_whitespace().nth(1).map(String::from)
+    // getpwuid reads the account database on both macOS (Open Directory) and Linux.
+    unsafe {
+        let pw = libc::getpwuid(libc::geteuid());
+        if pw.is_null() || (*pw).pw_shell.is_null() {
+            return std::env::var("SHELL").ok();
+        }
+        Some(std::ffi::CStr::from_ptr((*pw).pw_shell).to_string_lossy().into_owned())
+    }
 }
 
 fn brew_bash() -> Option<String> {
@@ -172,6 +177,12 @@ fn brew_bash() -> Option<String> {
 }
 
 fn login_shell_hint() {
+    if !cfg!(target_os = "macos") {
+        if let Some(sh) = login_shell().filter(|s| !s.ends_with("/bash")) {
+            println!("\nYour login shell is {sh}. To use bash by default: chsh -s \"$(command -v bash)\"");
+        }
+        return;
+    }
     if let (Some(sh), Some(bb)) = (login_shell(), brew_bash()) {
         if sh != bb {
             println!("\nYour login shell is {sh}. To make Homebrew bash the default:");
@@ -265,7 +276,12 @@ pub fn doctor() -> i32 {
     let depth = crate::color::detect_depth("auto");
     r.ok(&format!("color depth detected: {depth:?} (TERM={}, COLORTERM={})", std::env::var("TERM").unwrap_or_default(), std::env::var("COLORTERM").unwrap_or_default()));
     if let Some(sh) = login_shell() {
-        if sh.contains("homebrew") || sh.contains("/usr/local/bin/bash") {
+        let good = if cfg!(target_os = "macos") {
+            sh.contains("homebrew") || sh.contains("/usr/local/bin/bash")
+        } else {
+            sh.ends_with("/bash")
+        };
+        if good {
             r.ok(&format!("login shell {sh}"));
         } else {
             r.warn(&format!("login shell is {sh}"), "see `chuckline install` output for chsh instructions");

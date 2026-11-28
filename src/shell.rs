@@ -48,8 +48,12 @@ fi
 # __chuckline_ab[1] holds the rendered prompt; [0] is always empty.
 __chuckline_ps1_tpl='${__chuckline_ab[__chuckline_fresh]:-$(__chuckline_heal)}${__chuckline_ab:$((__chuckline_fresh=0)):0}'
 
+# Bash sometimes redraws the prompt without running PROMPT_COMMAND (e.g. after a
+# failed history expansion), so only warn when the hooks are really gone.
 __chuckline_heal() {
-  "$__chuckline_bin" prompt --unhooked --columns "${COLUMNS:-0}" 2>/dev/null || printf '%s' '$ '
+  local __w=--unhooked
+  [[ " ${PROMPT_COMMAND[*]-} " == *__chuckline_precmd* ]] && __w=
+  "$__chuckline_bin" prompt $__w --columns "${COLUMNS:-0}" 2>/dev/null || printf '%s' '$ '
 }
 
 # Runs LAST in PROMPT_COMMAND, after other tools (direnv, conda, ...) changed env.

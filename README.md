@@ -1,108 +1,178 @@
 # chuckline
 
-A powerline-style prompt for **bash**, written in Rust, built so your prompt feels like it was never modified.
+**A fast powerline-style prompt for bash.** Written in Rust. It never blocks, never
+breaks your shell, and you can configure it three ways: with a setup screen, with
+commands, or by asking an AI agent.
 
-```
- ~/Devel/chuckline  ⎇ main ✚2 …1  ✦ 1  2.3s  ✘ 1 
-```
+![chuckline prompt styles](docs/screenshots/prompts.png)
+
+## Install
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/stefanskotte/chuckline/main/install.sh | bash
 ```
 
-## Why another one
+Then open a new terminal tab. That's it.
 
-Most powerline prompts for bash are Python scripts that start an interpreter on every prompt,
-print tracebacks into your shell and freeze on large git repos. chuckline is built to avoid that:
+Works on **macOS** and **Linux** with bash 4.4 or newer. On macOS, Homebrew bash is
+recommended (`brew install bash`); the built-in bash 3.2 works, but without command timing.
 
-- **One fast process per prompt.** A single Rust binary renders in about 2 ms plus git. The
-  bash side forks nothing else: the job count comes from `${x@P}` and command timing from
-  `EPOCHREALTIME` in `PS0`.
-- **Never blocks.** Slow work (git status, custom commands) runs on threads under a hard
-  deadline (`timeout_ms`, default 40). Anything that misses it shows its last cached value, and a
-  detached process refreshes the cache. Repos that keep timing out are marked slow and served from
-  cache immediately, so huge monorepos stay instant. The branch name is always live, read
-  straight from `.git/HEAD`.
-- **Never breaks your shell.** If the binary fails, you get your old `PS1` back, not an error.
-  The prompt text is passed via a variable, so a directory named `$(rm -rf ~)` is just text.
-- **Heals itself.** If another tool overwrites `PROMPT_COMMAND`, the prompt keeps rendering and
-  tells you to run `chuckline repair`.
+---
 
-## Make it yours: three ways
+## Why chuckline
 
-1. **Setup screen:** `chuckline configure` opens a full-screen configurator (segments,
-   theme, glyphs, per-role colors, behaviour) with a live preview.
-2. **Ask an AI agent:** "make my prompt two-line with the nord theme and show the time".
-   Agents run `chuckline agent-guide` to learn the commands. Each change is validated and bad
-   values are refused, so an agent can't break your config. `chuckline install-skill` adds a
-   Claude Code skill.
-3. **Commands / file:** `chuckline config set cwd.style fish`, `chuckline segment add time`,
-   `chuckline color git_dirty - 208`, or edit `~/.config/chuckline/config.toml`.
+| Problem with other prompts | What chuckline does |
+|---|---|
+| Slow: starts Python on every prompt | One small Rust binary, about 2 ms plus git |
+| Freezes in big git repos | Git runs in parallel with a 40 ms limit. If it's slower, you see the last known state while it refreshes in the background |
+| Prints errors into your shell | If anything fails, you silently get your old prompt back |
+| Hard to customize | Setup screen, validated commands, or just ask an AI agent |
+| Breaks when other tools edit `.bashrc` | `chuckline repair` fixes it, and the prompt warns you when it's needed |
+
+---
+
+## Make it yours
+
+### 1. The setup screen
+
+```sh
+chuckline configure
+```
+
+Pick segments, themes, glyphs and colors with a live preview at the bottom.
+
+![Segments tab](docs/screenshots/tui-segments.png)
+
+<details>
+<summary>More screens: Look and Colors</summary>
+
+![Look tab](docs/screenshots/tui-look-theme.png)
+![Colors tab](docs/screenshots/tui-colors.png)
+
+</details>
+
+### 2. Ask an AI agent
+
+Tell Claude (or any coding agent) what you want:
+
+> "Make my prompt two-line with the nord theme and show the time."
+
+The agent runs `chuckline agent-guide` to learn the commands. Every change is checked
+first, and bad values are refused, so an agent can't break your setup.
+For Claude Code, run `chuckline install-skill` once.
+
+### 3. Commands
+
+```sh
+chuckline theme set nord                   # change theme
+chuckline config set newline true          # two-line prompt
+chuckline config set cwd.style fish        # ~/p/chuckline instead of ~/projects/chuckline
+chuckline segment add time --before status # show a clock
+chuckline color git_dirty - 208            # recolor one thing
+chuckline preview                          # see the result
+```
+
+Or edit `~/.config/chuckline/config.toml` directly.
+
+---
 
 ## Fonts
 
-| `glyphs` | Needs |
+| Style | Font needed |
 |---|---|
-| `flat` (default) | any font: colored blocks with plain unicode symbols |
-| `ascii` | any font, any locale |
-| `powerline`, `round`, `slant` | a patched / Nerd Font, e.g. `brew install --cask font-meslo-lg-nerd-font` |
+| `flat` (default) | **Any font** |
+| `ascii` | Any font, even without UTF-8 |
+| `powerline`, `round`, `slant` | A Nerd Font, e.g. `brew install --cask font-meslo-lg-nerd-font` |
 
-`chuckline doctor` prints a glyph test line.
+Switch with `chuckline config set glyphs powerline`. If you see boxes, go back to `flat`.
+
+---
 
 ## Themes
 
-Built in: `default basic16 nord gruvbox dracula solarized catppuccin mono`. `basic16` uses only
-the 16 ANSI colors, so it follows your terminal's color scheme. Truecolor themes are downsampled
-automatically for 256- and 16-color terminals (e.g. Terminal.app).
+**Built in:** `default` · `nord` · `gruvbox` · `dracula` · `solarized` · `catppuccin` · `mono` · `basic16`
 
-Import from other prompts:
+`basic16` uses your terminal's own colors, so it matches any color scheme.
+Truecolor themes are adjusted automatically for terminals with fewer colors (like Terminal.app).
+
+**Import themes from other prompts:**
 
 ```sh
-chuckline theme import omp:agnoster --layout     # any oh-my-posh theme (JSON/TOML)
-chuckline theme import psh:solarized_dark        # any powerline-shell theme
-chuckline theme import https://…/my.omp.json
+chuckline theme import omp:agnoster --layout   # any oh-my-posh theme
+chuckline theme import psh:solarized_dark      # any powerline-shell theme
 ```
 
-The import carries over colors (including git-dirty and error colors from oh-my-posh templates),
-the separator style and, with `--layout`, the segment order. Language segments (node, go, ruby,
-rust…) become cached custom segments. Go-template logic and right-aligned blocks don't map to
-bash, and the importer says what it skipped.
+Colors, separator style and (with `--layout`) segment order carry over.
+
+---
 
 ## Segments
 
-`user host cwd readonly git venv aws kube jobs duration time status`, plus custom ones:
+| Segment | Shows |
+|---|---|
+| `cwd` | Current directory |
+| `git` | Branch, ahead/behind, staged/modified/untracked, stash |
+| `status` | Exit code of the last command (only when it failed) |
+| `duration` | How long the last command took (if over 2 s) |
+| `jobs` | Number of background jobs |
+| `venv` | Python virtualenv or conda env |
+| `user`, `host` | Only when relevant (root, ssh) |
+| `readonly` | Lock when you can't write to the directory |
+| `aws`, `kube`, `time` | Off by default |
+
+**Add your own:** any shell command, cached, and it never slows the prompt down:
 
 ```sh
-chuckline custom add node --command 'node --version' --when-file package.json --ttl 300 --bg 22
+chuckline custom add node --command 'node --version' --when-file package.json --ttl 300
 ```
 
-## Repair
+---
+
+## When something goes wrong
 
 ```sh
-chuckline doctor     # checks ~/.bashrc, login file, hooks, PATH, locale, config, speed
-chuckline repair     # fixes it all; every edited file is backed up to ~/.config/chuckline/backups
+chuckline doctor   # tells you what's wrong
+chuckline repair   # fixes it (backs up every file it changes)
 ```
 
-`repair` puts the managed block back at the end of `~/.bashrc` (installers like to append after
-it), makes sure `~/.bash_profile` loads `~/.bashrc` (macOS terminals start login shells), regenerates
-the init script and resets an unparseable config (keeping a backup). If your shell won't even
-start, run it from any other shell:
+**Shell won't start at all?** Run the repair from any other shell or app:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/stefanskotte/chuckline/main/install.sh | bash -s -- --repair
 ```
 
-Disable for one session: `CHUCKLINE_DISABLE=1 bash`. Remove: `chuckline uninstall`.
+| Need to… | Run |
+|---|---|
+| Turn it off for one session | `CHUCKLINE_DISABLE=1 bash` |
+| Check speed | `chuckline bench` |
+| Reset settings | `chuckline config reset` |
+| Remove it | `chuckline uninstall` |
 
-## Requirements
+---
 
-macOS or Linux, bash ≥ 4.4 (Homebrew bash recommended; command timing needs bash ≥ 5).
-The macOS system `/bin/bash` 3.2 works, but without timing.
+## How it stays fast
 
-## Build
+<details>
+<summary>Technical details</summary>
+
+- **One process per prompt.** Bash calls the Rust binary once. The bash side forks nothing
+  else: the job count comes from `${x@P}`, and command timing from `EPOCHREALTIME` in `PS0`.
+- **Deadline + cache.** Slow parts (git status, custom commands) run on threads. Anything
+  that misses the deadline (`timeout_ms`, default 40) uses its cached value, and a detached
+  process refreshes the cache. Repos that keep timing out are served straight from cache.
+- **Instant branch name.** Read directly from `.git/HEAD`, with no git process.
+- **Safe.** The prompt text is passed through a variable, so a directory named
+  `$(rm -rf ~)` is only text.
+- **Self-healing.** If another tool replaces `PROMPT_COMMAND`, the prompt still renders
+  and tells you to run `chuckline repair`.
+
+</details>
+
+## Build from source
 
 ```sh
-cargo build --release && ./install.sh --from-source
+git clone https://github.com/stefanskotte/chuckline && cd chuckline
+./install.sh --from-source
 ```
 
 MIT licensed.
