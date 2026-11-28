@@ -12,6 +12,8 @@ toml = "1"
 toml_edit = { version = "0.25", features = ["serde"] }
 libc = "0.2"
 ratatui = "0.30"
+minisign-verify = "0.3"
+sha2 = "0.11"
 
 [profile.release]
 opt-level = 3

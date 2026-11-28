@@ -32,6 +32,11 @@ __chuckline_ab=('' 1)
 # Runs FIRST in PROMPT_COMMAND: grab $?/PIPESTATUS, then hand $? on unchanged.
 __chuckline_capture() {
   __chuckline_status=$? __chuckline_pipestatus="${PIPESTATUS[*]}"
+  # bash-preexec (iTerm2, Atuin, ...) may run before us and clobber $?; it saves it.
+  if [[ -n ${__bp_last_ret_value-} && ${PROMPT_COMMAND%%__chuckline_capture*} == *__bp_precmd_invoke_cmd* ]]; then
+    __chuckline_status=$__bp_last_ret_value
+    __chuckline_pipestatus=${BP_PIPESTATUS[*]:-$__bp_last_ret_value}
+  fi
   return "$__chuckline_status"
 }
 
@@ -87,20 +92,36 @@ if [[ -n ${EPOCHREALTIME-} ]]; then
 fi
 
 __chuckline_install() {
-  local __c
+  local __c __l __out=
   if (( BASH_VERSINFO[0] >= 5 )) && [[ ${PROMPT_COMMAND@a} == *a* ]]; then
-    local -a __pc=()
+    local -a __pc=() __tail=()
     for __c in "${PROMPT_COMMAND[@]}"; do
-      [[ $__c == __chuckline_capture || $__c == __chuckline_precmd || -z $__c ]] || __pc+=("$__c")
+      [[ $__c == __chuckline_capture || $__c == __chuckline_precmd || -z $__c ]] && continue
+      if [[ $__c == *__bp_interactive_mode* ]]; then __tail+=("$__c"); else __pc+=("$__c"); fi
     done
-    PROMPT_COMMAND=(__chuckline_capture "${__pc[@]}" __chuckline_precmd)
+    PROMPT_COMMAND=(__chuckline_capture "${__pc[@]}" __chuckline_precmd "${__tail[@]}")
+    return
+  fi
+  # String form. Remove our hooks, then tidy each line so no stray ';' is left
+  # behind (a line starting with ';' is a syntax error).
+  __c=${PROMPT_COMMAND-}
+  __c=${__c//__chuckline_capture/}
+  __c=${__c//__chuckline_precmd/}
+  while IFS= read -r __l; do
+    while [[ $__l == *\;[[:space:]]\;* ]]; do __l=${__l/;[[:space:]];/;}; done
+    while [[ $__l == [\;[:space:]]* ]]; do __l=${__l:1}; done
+    while [[ $__l == *[\;[:space:]] ]]; do __l=${__l%?}; done
+    # bash-preexec's one-shot installer sometimes survives its own cleanup
+    [[ $__l == __bp_install && $__c == *__bp_precmd_invoke_cmd* ]] && continue
+    [[ -n $__l ]] && __out+=$__l$'\n'
+  done <<< "$__c"
+  __out=${__out%$'\n'}
+  # bash-preexec must stay last: render before its __bp_interactive_mode.
+  if [[ $__out == *__bp_interactive_mode* ]]; then
+    __out=${__out/__bp_interactive_mode/__chuckline_precmd$'\n'__bp_interactive_mode}
+    PROMPT_COMMAND=__chuckline_capture$'\n'$__out
   else
-    __c=${PROMPT_COMMAND-}
-    __c=${__c//__chuckline_capture/}
-    __c=${__c//__chuckline_precmd/}
-    while [[ $__c == [$'\n'\;\ ]* ]]; do __c=${__c:1}; done
-    while [[ $__c == *[$'\n'\;\ ] ]]; do __c=${__c%?}; done
-    PROMPT_COMMAND=__chuckline_capture$'\n'${__c:+$__c$'\n'}__chuckline_precmd
+    PROMPT_COMMAND=__chuckline_capture$'\n'${__out:+$__out$'\n'}__chuckline_precmd
   fi
 }
 __chuckline_install

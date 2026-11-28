@@ -98,9 +98,16 @@ pub fn spawn_refresh(args: &[String]) {
     if args.is_empty() {
         return;
     }
+    let mut v: Vec<&str> = vec!["__refresh"];
+    v.extend(args.iter().map(String::as_str));
+    spawn_detached(&v);
+}
+
+/// Start `chuckline <args>` fully detached: no stdio, own process group, so
+/// bash's $(...) never waits for it.
+pub fn spawn_detached(args: &[&str]) {
     let Ok(exe) = std::env::current_exe() else { return };
     let _ = Command::new(exe)
-        .arg("__refresh")
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

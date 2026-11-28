@@ -21,7 +21,7 @@ pub fn layout(cfg: &Config, ctx: &Ctx, g: &Glyphs, th: &Theme, segs: &[Seg], ext
     let mut resolved: Vec<(String, Color, Color, bool)> = Vec::new();
     if let Some(w) = &extra.warn {
         let (fg, bg, b) = theme::resolve(th, cfg, "warn");
-        resolved.push((format!("⚠ {w}"), fg, bg, b));
+        resolved.push((w.clone(), fg, bg, b));
     }
     for s in segs {
         let (fg, bg, b) = theme::resolve(th, cfg, &s.role);

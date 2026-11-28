@@ -34,15 +34,38 @@ case "$(uname -s)-$(uname -m)" in
   *) target=unknown ;;
 esac
 
+dl() { curl -fsSL --proto '=https' --tlsv1.2 "$@"; }
+
+# Download a release binary only if it matches the SIGNED checksum list.
+# Returns non-zero (and we fall back to building from source) if anything is off.
+fetch_release() {
+  base="https://github.com/$REPO/releases/latest/download"
+  name="chuckline-$target.tar.gz"
+  dl "$base/SHA256SUMS" -o "$tmp/SHA256SUMS" 2>/dev/null || { say "no signed release published yet"; return 1; }
+  dl "$base/SHA256SUMS.minisig" -o "$tmp/SHA256SUMS.minisig" 2>/dev/null || { say "release is not signed; not using it"; return 1; }
+  dl "$base/$name" -o "$tmp/$name" 2>/dev/null || { say "no prebuilt binary for $target"; return 1; }
+  if command -v minisign >/dev/null 2>&1; then
+    dl "https://raw.githubusercontent.com/$REPO/main/keys/release.pub" -o "$tmp/release.pub"
+    out=$(minisign -V -p "$tmp/release.pub" -m "$tmp/SHA256SUMS" -x "$tmp/SHA256SUMS.minisig" 2>&1) \
+      || { echo "SIGNATURE CHECK FAILED; refusing to install" >&2; exit 1; }
+    case $out in *"Trusted comment: chuckline v"*) ;; *) echo "unexpected signed comment; refusing" >&2; exit 1 ;; esac
+    say "signature ok"
+  else
+    say "tip: brew install minisign to also verify the release signature"
+  fi
+  want=$(awk -v f="$name" '$2 == f || $2 == "*"f {print $1}' "$tmp/SHA256SUMS")
+  got_sum=$( (shasum -a 256 "$tmp/$name" 2>/dev/null || sha256sum "$tmp/$name") | cut -d' ' -f1)
+  if [ -z "$want" ] || [ "$want" != "$got_sum" ]; then
+    echo "CHECKSUM MISMATCH for $name; refusing to install" >&2
+    exit 1
+  fi
+  say "checksum ok"
+  tar -xzf "$tmp/$name" -C "$tmp" chuckline
+}
+
 got=0
 if [ -z "${FROM_SOURCE-}" ] && [ "$target" != unknown ]; then
-  url="https://github.com/$REPO/releases/latest/download/chuckline-$target.tar.gz"
-  say "downloading $url"
-  if curl -fsSL "$url" -o "$tmp/c.tgz" 2>/dev/null && tar -xzf "$tmp/c.tgz" -C "$tmp"; then
-    got=1
-  else
-    say "no prebuilt binary available, building from source"
-  fi
+  if fetch_release; then got=1; else say "building from source instead"; fi
 fi
 
 if [ $got = 0 ]; then

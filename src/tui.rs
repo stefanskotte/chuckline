@@ -92,6 +92,8 @@ impl App {
                 row("Duration threshold ms", "duration.min_ms", Kind::Int { step: 500, min: 0, max: 600000 }, ""),
                 row("Time format", "time.format", Kind::Text, "%H %M %S %I %p %d %m %Y %y"),
                 row("Show conda base", "venv.conda_base", Kind::Bool, ""),
+                row("Check for updates", "update.check", Kind::Bool, "Once a day in the background; the prompt shows a notice when a new version exists."),
+                row("Auto-install updates", "update.auto_install", Kind::Bool, "Install new releases automatically instead of showing a notice."),
             ],
             _ => vec![],
         }

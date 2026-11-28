@@ -62,6 +62,22 @@ pub struct Config {
     /// Per-role color overrides on top of the theme.
     pub colors: BTreeMap<String, ColorPair>,
     pub custom: Vec<CustomSeg>,
+    pub update: UpdateCfg,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UpdateCfg {
+    /// Check GitHub for a new release once a day (in the background, never blocking).
+    pub check: bool,
+    /// Install new releases automatically instead of just showing a notice.
+    pub auto_install: bool,
+}
+
+impl Default for UpdateCfg {
+    fn default() -> Self {
+        UpdateCfg { check: true, auto_install: false }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -191,6 +207,7 @@ impl Default for Config {
             icons: BTreeMap::new(),
             colors: BTreeMap::new(),
             custom: vec![],
+            update: UpdateCfg::default(),
         }
     }
 }

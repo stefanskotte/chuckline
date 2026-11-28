@@ -14,6 +14,10 @@ curl -fsSL https://raw.githubusercontent.com/stefanskotte/chuckline/main/install
 
 Then open a new terminal tab. That's it.
 
+**Updating:** `chuckline update`. chuckline checks for new versions once a day in the
+background and shows a small notice in the prompt when one is available. Set
+`chuckline config set update.auto_install true` to update automatically.
+
 Works on **macOS** and **Linux** with bash 4.4 or newer. On macOS, Homebrew bash is
 recommended (`brew install bash`); the built-in bash 3.2 works, but without command timing.
 
@@ -143,12 +147,27 @@ curl -fsSL https://raw.githubusercontent.com/stefanskotte/chuckline/main/install
 
 | Need to… | Run |
 |---|---|
+| Update | `chuckline update` |
 | Turn it off for one session | `CHUCKLINE_DISABLE=1 bash` |
 | Check speed | `chuckline bench` |
 | Reset settings | `chuckline config reset` |
 | Remove it | `chuckline uninstall` |
 
 ---
+
+## Secure updates
+
+`chuckline update` and the automatic updater only install a release that passes every check:
+
+1. The list of checksums is **signed with the maintainer's offline key**. The public key is
+   built into chuckline, and the private key never touches GitHub or CI.
+2. The signature names the exact version, so an old release can't be passed off as a new one.
+3. The download must match its signed SHA-256 **before** it is unpacked.
+4. The new binary must run, report the expected version, and be newer (no downgrades).
+
+If any check fails, nothing is installed and your current version keeps working.
+CI only creates *draft* releases, which updaters can't see. A release goes live only after it
+has been signed by hand (`scripts/sign-release.sh`).
 
 ## How it stays fast
 

@@ -37,6 +37,7 @@ user's next prompt. No restart is needed.
 | Preview | `chuckline preview [--theme T] [--glyphs G] [--width 80]` |
 | Health check | `chuckline doctor` / `chuckline repair` |
 | Speed check | `chuckline bench` |
+| Update | `chuckline update` (`--check` only reports; `--from-source` builds from git) |
 
 ## Keys
 
@@ -61,6 +62,8 @@ user's next prompt. No restart is needed.
   `git.stash`, `git.stale_marker`.
 - `status.show_ok`, `status.pipestatus`, `status.signal_names`; `duration.min_ms`; `time.format`
   (`%H %M %S %I %p %d %m %Y %y`).
+- `update.check` (bool, default true): look for a new release once a day in the background.
+  `update.auto_install` (bool, default false): install it automatically.
 - `icons.<segment>`: replace an icon or prefix, e.g. `chuckline config set icons.venv "🐍"`,
   `icons.git ""`.
 - `colors.<role>.fg|bg|bold`: per-role overrides. Run `chuckline roles` for the list. Colors are

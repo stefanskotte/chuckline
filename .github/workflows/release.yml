@@ -1,9 +1,12 @@
 name: release
+# Builds release binaries into a DRAFT release. Drafts are invisible to
+# `chuckline update`; the maintainer signs and publishes them offline with
+# scripts/sign-release.sh, so a compromised CI run can never ship an update.
 on:
   push:
     tags: ["v*"]
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     strategy:
@@ -17,11 +20,29 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tag must match Cargo.toml version
+        run: test "v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" = "${GITHUB_REF_NAME}"
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - run: rustup target add ${{ matrix.target }}
-      - run: cargo build --release --target ${{ matrix.target }}
+      - run: cargo test --release
+        if: matrix.target == 'aarch64-apple-darwin'
+      - run: cargo build --release --locked --target ${{ matrix.target }}
       - run: tar -czf chuckline-${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release chuckline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chuckline-${{ matrix.target }}
+          path: chuckline-${{ matrix.target }}.tar.gz
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          files: chuckline-${{ matrix.target }}.tar.gz
+          draft: true
+          files: chuckline-*.tar.gz

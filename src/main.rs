@@ -12,6 +12,7 @@ mod shell;
 mod slow;
 mod theme;
 mod tui;
+mod update;
 mod util;
 
 use std::io::Write;
@@ -32,6 +33,9 @@ fn main() {
             0
         }
         "install" => doctor::install(),
+        "update" | "upgrade" => update::cmd_update(rest),
+        "__update-check" => update::background_check(),
+        "__post-update" => shell::write_init().map(|_| 0).unwrap_or(1),
         "repair" => doctor::repair(),
         "doctor" => doctor::doctor(),
         "uninstall" => doctor::uninstall(),
@@ -77,6 +81,7 @@ Setup
   configure             full-screen configurator with live preview
   doctor                diagnose shell files, hooks, config, fonts, speed
   repair                fix everything doctor can fix (backs up files first)
+  update [--check]      update to the latest release (--from-source builds from git)
   uninstall             remove the shell hooks (keeps config)
 
 Config (all changes are validated; bad values are refused)
@@ -124,9 +129,11 @@ fn render_prompt(args: &[String]) -> String {
     let depth = color::detect_depth(&cfg.color_depth);
     let ready = segments::finish(pending, deadline);
     let warn = if ctx.unhooked {
-        Some("hook lost: run chuckline repair".to_string())
+        Some("⚠ hook lost: run chuckline repair".to_string())
+    } else if err.is_some() {
+        Some("⚠ config error: run chuckline doctor".to_string())
     } else {
-        err.map(|_| "config error: run chuckline doctor".to_string())
+        update::prompt_hook(&cfg.update)
     };
     let chunks = render::compose(&cfg, &ctx, &g, &th, &ready, &render::Extra { warn });
     render::to_ansi(&chunks, depth, true)
