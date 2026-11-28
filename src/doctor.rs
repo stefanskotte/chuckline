@@ -108,6 +108,9 @@ fn fix_files(quiet_config: bool) -> std::io::Result<()> {
     if !shell::sources_bashrc(&lstripped) || had > 0 {
         let mut n = lstripped.clone();
         if !shell::sources_bashrc(&lstripped) {
+            while n.ends_with("\n\n") {
+                n.pop();
+            }
             ensure_trailing_newline(&mut n);
             if !n.is_empty() {
                 n.push('\n');
