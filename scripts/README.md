@@ -49,7 +49,14 @@ reinstall with a new `keys/release.pub`.
 
 `ci-macos-sign.sh` runs in the release workflow on both macOS build jobs. It signs with
 Developer ID and hardened runtime in a temporary keychain, then notarizes with an App Store
-Connect Team API key and requires the JSON status `Accepted`. The five secrets are set once
-with `setup-notarization.sh <DeveloperIDApplication.p12> <AuthKey_XXXX.p8>`. With no secrets set,
+Connect Team API key and requires the JSON status `Accepted`. The five secrets use the same names
+as WeLabel (`APPLE_APP_P12_BASE64`, `APPLE_P12_PASSWORD`, `APPLE_NOTARY_KEY_P8_BASE64`,
+`APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`). They are set once with
+`setup-notarization.sh <DeveloperIDApplication.p12> <AuthKey_XXXX.p8>`. The script restores the
+caller's keychain search list on exit, so running it on a dev Mac doesn't disturb other projects
+that sign from the login keychain.
+
+A bare binary can't carry a stapled ticket, so Gatekeeper looks the ticket up online on first
+launch. A fresh ticket can take a few minutes to become visible after `Accepted`. With no secrets set,
 the release still ships, the macOS binaries are unsigned, and both the build log and the release
 notes say so. With only some secrets set, the build fails.

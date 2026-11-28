@@ -65,11 +65,11 @@ jobs:
       - name: Codesign + notarize (macOS)
         if: runner.os == 'macOS'
         env:
-          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
-          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_APP_P12_BASE64: ${{ secrets.APPLE_APP_P12_BASE64 }}
+          APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: scripts/ci-macos-sign.sh target/${{ matrix.target }}/release/chuckline
       - name: Binary must report the release version
         if: matrix.target != 'x86_64-apple-darwin'
@@ -113,7 +113,7 @@ jobs:
           minisign -V -p ../keys/release.pub -m SHA256SUMS
       - name: Publish release
         env:
-          MAC_SIGNED: ${{ secrets.ASC_KEY_ID != '' }}
+          MAC_SIGNED: ${{ secrets.APPLE_NOTARY_KEY_ID != '' }}
         run: |
           notes="Install: \`curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh | bash\` · update: \`chuckline update\`"
           if [ "$MAC_SIGNED" = true ]; then

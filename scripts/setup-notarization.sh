@@ -34,11 +34,11 @@ xcrun notarytool history --key "$P8" --key-id "$KEY_ID" --issuer "$ISSUER_ID" >/
   || { echo "Apple rejected the API key (it must be a Team key, not an Individual key)" >&2; exit 1; }
 echo "API key ok"
 
-base64 -i "$P12" | gh secret set MACOS_CERT_P12 -R "$REPO"
-printf '%s' "$P12_PASS" | gh secret set MACOS_CERT_PASSWORD -R "$REPO"
-gh secret set ASC_KEY_P8 -R "$REPO" < "$P8"
-printf '%s' "$KEY_ID" | gh secret set ASC_KEY_ID -R "$REPO"
-printf '%s' "$ISSUER_ID" | gh secret set ASC_ISSUER_ID -R "$REPO"
+base64 -i "$P12" | gh secret set APPLE_APP_P12_BASE64 -R "$REPO"
+printf '%s' "$P12_PASS" | gh secret set APPLE_P12_PASSWORD -R "$REPO"
+base64 -i "$P8" | gh secret set APPLE_NOTARY_KEY_P8_BASE64 -R "$REPO"
+printf '%s' "$KEY_ID" | gh secret set APPLE_NOTARY_KEY_ID -R "$REPO"
+printf '%s' "$ISSUER_ID" | gh secret set APPLE_NOTARY_ISSUER_ID -R "$REPO"
 echo
 echo "Done. Secrets set on $REPO. The next release is signed and notarized."
 echo "You can delete $(basename "$P12") now. Keep the .p8 somewhere safe (Apple won't let you download it again)."
