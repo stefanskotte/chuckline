@@ -18,7 +18,7 @@ Then open a new terminal tab. That's it.
 <summary>Manual install from a release .tar.gz</summary>
 
 Download the file for your machine from [Releases](https://github.com/stefanskotte/chuckline/releases)
-(`aarch64-apple-darwin` = Apple Silicon, `x86_64-apple-darwin` = Intel Mac, `*-linux-musl` = any Linux), then:
+(`aarch64-apple-darwin` = Apple Silicon, `x86_64-apple-darwin` = Intel Mac, `*-linux-musl` = any Linux, including WSL), then:
 
 ```sh
 mkdir -p ~/.local/bin
@@ -37,8 +37,10 @@ download without extra steps. To verify a download yourself:
 background and shows a small notice in the prompt when one is available. Set
 `chuckline config set update.auto_install true` to update automatically.
 
-Works on **macOS** and **Linux** with bash 4.4 or newer. On macOS, Homebrew bash is
-recommended (`brew install bash`); the built-in bash 3.2 works, but without command timing.
+Works on **macOS**, **Linux** and **Windows via WSL** with bash 4.4 or newer. On macOS, Homebrew
+bash is recommended (`brew install bash`); the built-in bash 3.2 works, but without command timing.
+On WSL, run the same one-liner inside your Linux distro (e.g. Ubuntu); for the powerline arrows,
+pick a Nerd Font in Windows Terminal under Settings → your profile → Appearance → Font face.
 
 ---
 
